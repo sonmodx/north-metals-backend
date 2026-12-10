@@ -17,6 +17,21 @@ import {
 
 import { parseTradeSummary } from "../services/tradeSummary.service.js";
 import { appendTradeRecord } from "../services/googleSheets.service.js";
+import { getFacebookPageList } from "../config/facebookPages.js";
+
+export async function listFacebookPages(req, res) {
+  try {
+    res.json({
+      pages: getFacebookPageList(),
+    });
+  } catch (error) {
+    console.error("Unable to load Facebook Pages:", error);
+
+    res.status(500).json({
+      message: "Unable to load Facebook Pages",
+    });
+  }
+}
 
 export async function listConversations(req, res) {
   const db = getDb();
@@ -99,9 +114,22 @@ export async function reply(req, res) {
   const conversation = await findConversation(req.params.id);
   if (!conversation)
     return res.status(404).json({ message: "Conversation not found" });
-  const send =
-    conversation.channel === "facebook" ? sendFacebookText : sendLineText;
-  const platformMessageId = await send(conversation.channelUserId, text);
+  let platformMessageId;
+
+  if (conversation.channel === "facebook") {
+    platformMessageId = await sendFacebookText(
+      conversation.channelUserId,
+      text,
+      conversation.facebookPageId,
+    );
+  } else {
+    platformMessageId = await sendLineText(conversation.channelUserId, text);
+  }
+  // console.log("Check platform message id:");
+  if (!platformMessageId)
+    return res.status(500).json({
+      message: "Internal Server Error. Cannot send message to platform",
+    });
   const id = await saveOutgoingMessage({
     conversation,
     text,
@@ -169,12 +197,16 @@ export async function sendAttachment(req, res) {
 
   let platformMessageId;
 
-  if (conversation.channel === "facebook")
+  if (conversation.channel === "facebook") {
     platformMessageId = await sendFacebookAttachment(
       conversation.channelUserId,
-      { ...media, url: await createMediaUrl(media, 60 * 60 * 24 * 3) },
+      {
+        ...media,
+        url: await createMediaUrl(media, 60 * 60 * 24 * 3),
+      },
+      conversation.facebookPageId,
     );
-  else
+  } else
     platformMessageId = await sendLineAttachment(
       conversation.channelUserId,
       media,

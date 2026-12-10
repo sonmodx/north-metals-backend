@@ -11,6 +11,8 @@ import {
   updateCustomerTier,
 } from "../controllers/inbox.controller.js";
 import { MAX_MEDIA_BYTES } from "../services/media.service.js";
+import { listFacebookPages } from "../controllers/inbox.controller.js";
+
 const router = Router();
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -18,8 +20,11 @@ const upload = multer({
 });
 router.get("/conversations", listConversations);
 router.get("/conversations/:id/messages", getMessages);
+router.get("/facebook-pages", listFacebookPages);
+
 router.post("/conversations/:id/read", markRead);
 router.post("/conversations/:id/reply", reply);
+
 router.post(
   "/conversations/:id/attachments",
   upload.fields([

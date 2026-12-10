@@ -1,64 +1,91 @@
 import axios from "axios";
+import {
+  getFacebookPageById,
+  getDefaultFacebookPage,
+} from "../../config/facebookPages.js";
+
 const graphBase = () =>
   `https://graph.facebook.com/${process.env.FACEBOOK_GRAPH_VERSION || "v21.0"}`;
 
-async function sendFacebookMessage(recipientId, message) {
-  if (
-    !process.env.FACEBOOK_PAGE_ACCESS_TOKEN ||
-    !process.env.FACEBOOK_PAGE_ID
-  ) {
-    throw new Error("Facebook Page credentials are not configured");
+async function sendFacebookMessage(recipientId, message, pageId) {
+  // Use the recipient's Page, or fallback to Page 1
+  const page = pageId ? getFacebookPageById(pageId) : getDefaultFacebookPage();
+
+  try {
+    const { data } = await axios.post(
+      `${graphBase()}/${page.id}/messages`,
+      {
+        recipient: { id: recipientId },
+        messaging_type: "RESPONSE",
+        message,
+      },
+      {
+        params: {
+          access_token: page.accessToken,
+        },
+        timeout: 20000,
+      },
+    );
+
+    return data.message_id;
+  } catch (error) {
+    console.error(
+      "Error Send Facebook Message:",
+      error.response?.data || error.message,
+    );
+
+    return null;
   }
-  const { data } = await axios.post(
-    `${graphBase()}/${process.env.FACEBOOK_PAGE_ID}/messages`,
-    {
-      recipient: { id: recipientId },
-      messaging_type: "RESPONSE",
-      message,
-    },
-    {
-      params: { access_token: process.env.FACEBOOK_PAGE_ACCESS_TOKEN },
-      timeout: 20000,
-    },
-  );
-  return data.message_id;
 }
 
-export async function sendFacebookText(recipientId, text) {
-  return sendFacebookMessage(recipientId, { text });
+export async function sendFacebookText(recipientId, text, pageId) {
+  return sendFacebookMessage(recipientId, { text }, pageId);
 }
 
-export async function sendFacebookAttachment(recipientId, attachment) {
+export async function sendFacebookAttachment(recipientId, attachment, pageId) {
   const type =
     attachment.kind === "image"
       ? "image"
       : attachment.kind === "video"
         ? "video"
         : "file";
-  return sendFacebookMessage(recipientId, {
-    attachment: { type, payload: { url: attachment.url, is_reusable: true } },
-  });
+
+  return sendFacebookMessage(
+    recipientId,
+    {
+      attachment: {
+        type,
+        payload: {
+          url: attachment.url,
+          is_reusable: true,
+        },
+      },
+    },
+    pageId,
+  );
 }
 
-export async function getFacebookProfile(psid) {
+export async function getFacebookProfile(psid, pageId) {
   try {
-    console.log("Facebook profile data1:");
+    const page = pageId
+      ? getFacebookPageById(pageId)
+      : getDefaultFacebookPage();
 
     const { data } = await axios.get(`${graphBase()}/${psid}`, {
       params: {
         fields: "name",
-        access_token: process.env.FACEBOOK_PAGE_ACCESS_TOKEN,
+        access_token: page.accessToken,
       },
       timeout: 8000,
     });
-    console.log("Facebook profile data2:", data);
+
     return data.name || null;
   } catch (error) {
-    console.error("Error fetching Facebook profile:", error.message);
     console.error(
-      "Facebook API Error Details:",
-      JSON.stringify(error.response?.data, null, 2) || error.message,
+      "Error fetching Facebook profile:",
+      error.response?.data || error.message,
     );
+
     return null;
   }
 }

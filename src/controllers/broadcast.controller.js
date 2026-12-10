@@ -48,7 +48,11 @@ async function sendToRecipient(conversation, messages) {
       if (channel === "line") {
         platformMessageId = await sendLineText(channelUserId, text);
       } else {
-        platformMessageId = await sendFacebookText(channelUserId, text);
+        platformMessageId = await sendFacebookText(
+          channelUserId,
+          text,
+          conversation.facebookPageId,
+        );
       }
 
       sentCount++;
@@ -85,7 +89,7 @@ async function sendToRecipient(conversation, messages) {
 
 export async function broadcast(req, res) {
   try {
-    const { recipientIds, messages } = req.body;
+    const { recipientIds, messages, facebookPageId } = req.body;
 
     // Validate recipients
     if (!Array.isArray(recipientIds) || recipientIds.length === 0) {
@@ -133,6 +137,21 @@ export async function broadcast(req, res) {
     );
 
     const validConversations = conversations.filter(Boolean);
+    // Validate selected Facebook Page
+    if (facebookPageId) {
+      const invalidRecipients = validConversations.filter(
+        (conversation) =>
+          conversation.channel === "facebook" &&
+          conversation.facebookPageId !== facebookPageId,
+      );
+
+      if (invalidRecipients.length > 0) {
+        return res.status(400).json({
+          message:
+            "Some selected contacts do not belong to the selected Facebook Page.",
+        });
+      }
+    }
     const missing = uniqueIds.length - validConversations.length;
 
     const results = await processWithConcurrency(

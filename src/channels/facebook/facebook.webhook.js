@@ -7,6 +7,7 @@ import {
 import { downloadAndStore } from "../../services/media.service.js";
 import { normalizeIncoming } from "../../utils/normalize.js";
 import { getDb } from "../../config/firebase.js";
+import { getFacebookPageById } from "../../config/facebookPages.js";
 
 export function verifyFacebookSignature(req, res, next) {
   const secret = process.env.FACEBOOK_APP_SECRET;
@@ -28,6 +29,7 @@ async function sendAndSaveFacebookBotMessage({
   conversationId,
   text,
   io,
+  pageId,
 }) {
   const db = getDb();
 
@@ -47,7 +49,7 @@ async function sendAndSaveFacebookBotMessage({
   };
 
   // Send message to Facebook first
-  const platformMessageId = await sendFacebookText(recipientId, text);
+  const platformMessageId = await sendFacebookText(recipientId, text, pageId);
 
   // Save outgoing message to Firestore
   const messageId = await saveOutgoingMessage({
@@ -73,15 +75,29 @@ async function sendAndSaveFacebookBotMessage({
 
 export async function handleFacebookWebhook(req, res, io) {
   res.sendStatus(200);
+
   try {
     if (req.body.object !== "page") return;
     for (const entry of req.body.entry || []) {
+      // Identify which Facebook Page received this event
+
+      const pageId = entry.id;
+
+      let page;
+
+      try {
+        page = getFacebookPageById(pageId);
+      } catch (error) {
+        console.error("Unknown Facebook Page:", pageId);
+        continue;
+      }
+
       for (const event of entry.messaging || []) {
         if (!event.message || event.message.is_echo || !event.sender?.id)
           continue;
-        console.log("Received Facebook message event:", event);
+
         const senderId = event.sender.id;
-        const customerName = await getFacebookProfile(senderId);
+        const customerName = await getFacebookProfile(senderId, page.id);
         // Create/find the conversation first so media can be stored under its ID.
         const attachments = [];
 
@@ -89,7 +105,13 @@ export async function handleFacebookWebhook(req, res, io) {
           normalizeIncoming({
             channel: "facebook",
             channelUserId: senderId,
+
             customerName: customerName || "Facebook user",
+
+            // Identify source Page
+            facebookPageId: page.id,
+            facebookPageName: page.name,
+
             text: event.message.text || "",
             platformMessageId: event.message.mid,
             attachments: [],
@@ -126,6 +148,7 @@ export async function handleFacebookWebhook(req, res, io) {
               conversationId: placeholder.conversationId,
               text: confirmationText,
               io,
+              pageId: page.id,
             });
           } catch (error) {
             console.error(
@@ -157,6 +180,7 @@ export async function handleFacebookWebhook(req, res, io) {
               conversationId: placeholder.conversationId,
               text: requestNameText,
               io,
+              pageId: page.id,
             });
           } catch (error) {
             console.error(
