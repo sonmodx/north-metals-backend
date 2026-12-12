@@ -128,6 +128,7 @@ export async function reply(req, res) {
     resData = await sendLineText(conversation.channelUserId, text);
     platformMessageId = resData?.messageId ?? null;
   }
+  console.log("response message ", resData);
   // console.log("Check platform message id:");
   if (!platformMessageId)
     return res.status(500).json({
