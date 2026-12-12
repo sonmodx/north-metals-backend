@@ -30,9 +30,13 @@ async function sendFacebookMessage(recipientId, message, pageId) {
     return { messageId: data.message_id, responseOk: true };
   } catch (error) {
     const errorMsg = error.response?.data || error.message;
-    console.error("Error Send Facebook Message:", errorMsg);
+    console.error("Error Send Facebook Message:", errorMsg, error);
 
-    return { messageId: null, responseOk: false, errorMsg };
+    return {
+      messageId: null,
+      responseOk: false,
+      errorMsg: errorMsg.error.message,
+    };
   }
 }
 
