@@ -49,7 +49,8 @@ async function sendAndSaveFacebookBotMessage({
   };
 
   // Send message to Facebook first
-  const platformMessageId = await sendFacebookText(recipientId, text, pageId);
+  const resData = await sendFacebookText(recipientId, text, pageId);
+  const platformMessageId = resData.messageId;
 
   // Save outgoing message to Firestore
   const messageId = await saveOutgoingMessage({

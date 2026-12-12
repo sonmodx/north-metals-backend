@@ -14,7 +14,9 @@ export async function sendLineText(userId, text) {
     to: userId,
     messages: [{ type: "text", text }],
   });
-  return result.sentMessages?.[0]?.id || null;
+  const messageId = result.sentMessages?.[0]?.id || null;
+
+  return { messageId, responseOk: true };
 }
 
 export async function sendLineMessages(userId, messages) {

@@ -115,20 +115,23 @@ export async function reply(req, res) {
   if (!conversation)
     return res.status(404).json({ message: "Conversation not found" });
   let platformMessageId;
+  let resData;
 
   if (conversation.channel === "facebook") {
-    platformMessageId = await sendFacebookText(
+    resData = await sendFacebookText(
       conversation.channelUserId,
       text,
       conversation.facebookPageId,
     );
+    platformMessageId = resData?.messageId ?? null;
   } else {
-    platformMessageId = await sendLineText(conversation.channelUserId, text);
+    resData = await sendLineText(conversation.channelUserId, text);
+    platformMessageId = resData?.messageId ?? null;
   }
   // console.log("Check platform message id:");
   if (!platformMessageId)
     return res.status(500).json({
-      message: "Internal Server Error. Cannot send message to platform",
+      message: `Internal Server Error. Cannot send message to platform with error message ${resData?.errorMsg ?? null}`,
     });
   const id = await saveOutgoingMessage({
     conversation,

@@ -46,13 +46,15 @@ async function sendToRecipient(conversation, messages) {
       let platformMessageId = null;
 
       if (channel === "line") {
-        platformMessageId = await sendLineText(channelUserId, text);
+        const lineResData = await sendLineText(channelUserId, text);
+        platformMessageId = lineResData?.messageId ?? null;
       } else {
-        platformMessageId = await sendFacebookText(
+        const fbResData = await sendFacebookText(
           channelUserId,
           text,
           conversation.facebookPageId,
         );
+        platformMessageId = fbResData?.messageId ?? null;
       }
 
       sentCount++;
